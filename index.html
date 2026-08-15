@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Freellia — maquette du système de notifications</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Jetons repris de freelliaapp/app/globals.css et lib/constants/colors.ts */
+:root{
+  --background:#F8FAFB; --foreground:#1B2733;
+  --card:#FFFFFF; --popover:#FFFFFF;
+  --primary:#4A7B97; --primary-foreground:#FFFFFF;
+  --primary-50:#F5F8FA; --primary-100:#E2EBF0; --primary-200:#C5D7E2; --primary-600:#3D6680; --primary-700:#305169;
+  --secondary:#8BA2B3; --accent:#B8C5CE;
+  --muted:#F3F5F7; --muted-foreground:#5E758D;
+  --border:#E3E8ED; --input:#E3E8ED;
+  --destructive:#E46767;
+  --gray-100:#F3F4F6;
+  --radius:0.75rem;
+  --shadow-sm:0 1px 2px 0 rgba(0,0,0,.05);
+  --shadow-md:0 4px 6px -1px rgba(0,0,0,.1), 0 2px 4px -2px rgba(0,0,0,.1);
+  --shadow-lg:0 10px 15px -3px rgba(0,0,0,.1), 0 4px 6px -4px rgba(0,0,0,.1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--background); color:var(--foreground);
+  font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  font-size:16px; -webkit-font-smoothing:antialiased;
+}
+button{font:inherit;color:inherit;cursor:pointer;border:none;background:none;padding:0}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:6px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ---------- Bandeau de prototype (hors application) ---------- */
+.protobar{background:#1B2733;color:#fff;padding:11px 20px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;font-size:13px}
+.protobar .pt{font-weight:600}
+.protobar .ps{color:#9FB0BF;margin-left:10px;font-weight:400}
+.ptools{display:flex;gap:8px;flex-wrap:wrap}
+.ptool{border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:5px 11px;font-size:12.5px;color:#DCE4EA;transition:.15s}
+.ptool:hover{background:rgba(255,255,255,.1);color:#fff}
+.ptool.on{background:#fff;color:#1B2733;border-color:#fff;font-weight:500}
+
+/* ---------- Navbar réelle ---------- */
+.navbar{background:rgba(255,255,255,.8);backdrop-filter:blur(12px);border-bottom:1px solid var(--gray-100);position:sticky;top:0;z-index:50}
+.navinner{display:flex;height:64px;align-items:center;width:100%;padding:0 8px 0 0}
+.logo{position:relative;height:64px;width:192px;transition:transform .2s;display:grid;place-items:center;flex:none}
+.logo:hover{transform:scale(1.05)}
+.mainnav{display:flex;align-items:center;gap:32px;margin-left:8px}
+.mainnav a{font-size:14px;font-weight:500;color:var(--muted-foreground);transition:color .2s;padding-bottom:2px;border-bottom:2px solid transparent;display:flex;align-items:center;gap:4px}
+.mainnav a:hover{color:var(--primary)}
+.mainnav a.active{color:var(--primary);border-bottom-color:var(--primary)}
+.navright{margin-left:auto;display:flex;align-items:center;gap:16px}
+.avatar{height:32px;width:32px;border-radius:9999px;background:var(--muted);color:var(--foreground);display:grid;place-items:center;font-size:12px;font-weight:500}
+
+/* ---------- Cloche ---------- */
+.bellwrap{position:relative}
+.bellbtn{position:relative;height:32px;width:32px;border-radius:9999px;display:grid;place-items:center;color:var(--foreground);transition:background .15s}
+.bellbtn:hover{background:var(--muted)}
+.bellbtn.open{background:var(--primary-100);color:var(--primary)}
+.count{position:absolute;top:-2px;right:-3px;min-width:17px;height:17px;padding:0 4px;border-radius:9999px;background:var(--destructive);color:#fff;font-size:10px;font-weight:600;display:grid;place-items:center;border:2px solid #fff;line-height:1}
+.count.hide{display:none}
+
+/* ---------- Panneau (shadcn popover) ---------- */
+.panel{position:absolute;top:44px;right:0;width:400px;max-width:calc(100vw - 32px);background:var(--popover);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-lg);z-index:60;overflow:hidden;display:none}
+.panel.open{display:block}
+.panelhead{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border)}
+.panelhead h3{margin:0;font-size:14px;font-weight:600;letter-spacing:-.01em}
+.link{color:var(--primary);font-size:12.5px;font-weight:500;transition:.15s}
+.link:hover{color:var(--primary-700)}
+.link[disabled]{color:var(--muted-foreground);pointer-events:none}
+.panellist{max-height:396px;overflow-y:auto}
+.panelfoot{border-top:1px solid var(--border);padding:8px}
+.panelfoot button{width:100%;padding:8px;border-radius:8px;font-size:13px;font-weight:500;color:var(--primary);transition:.15s}
+.panelfoot button:hover{background:var(--primary-50)}
+
+/* ---------- Ligne de notification ---------- */
+.notif{display:flex;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border);position:relative;transition:background .12s}
+.notif:last-child{border-bottom:none}
+.notif:hover{background:var(--muted)}
+.notif.unread{background:var(--primary-50)}
+.notif.unread:hover{background:var(--primary-100)}
+.hit{position:absolute;inset:0;cursor:pointer}
+.dot{width:7px;height:7px;border-radius:9999px;background:var(--primary);margin-top:8px;flex:none}
+.dot.read{background:transparent}
+.nicon{width:32px;height:32px;border-radius:8px;flex:none;display:grid;place-items:center;background:var(--muted);color:var(--muted-foreground);border:1px solid var(--border)}
+.notif.unread .nicon{background:#fff;color:var(--primary);border-color:var(--primary-200)}
+.nbody{flex:1;min-width:0}
+.ntype{font-size:11px;color:var(--muted-foreground);margin-bottom:1px}
+.ntitle{font-size:13.5px;line-height:1.45}
+.ntitle strong{font-weight:600}
+.nmeta{font-size:11.5px;color:var(--muted-foreground);margin-top:3px}
+.nact{display:flex;gap:2px;align-items:flex-start;position:relative;z-index:2}
+.ibtn{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:var(--muted-foreground);transition:.12s}
+.ibtn:hover{background:var(--border);color:var(--foreground)}
+.detailbtn{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;color:var(--primary);background:#fff;border:1px solid var(--border);transition:.15s;flex:none}
+.detailbtn:hover{background:var(--primary);border-color:var(--primary);color:#fff;transform:translateX(2px)}
+.notif.unread .detailbtn{border-color:var(--primary-200)}
+.preview{position:absolute;width:340px;background:#fff;border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-lg);padding:16px;z-index:80;display:none;pointer-events:none}
+.preview.show{display:block}
+.preview .pvlabel{font-size:11px;color:var(--muted-foreground);margin-bottom:2px}
+.preview h4{margin:0 0 8px;font-size:14px;font-weight:600;line-height:1.35}
+.preview p{margin:0 0 10px;font-size:13px;color:var(--muted-foreground);line-height:1.5}
+.preview .pvq{border-left:2px solid var(--accent);padding:2px 0 2px 10px;margin:10px 0;font-size:13px;color:var(--foreground)}
+.preview .kv span:first-child{min-width:118px}
+.preview .pvfoot{margin-top:12px;padding-top:10px;border-top:1px solid var(--border);font-size:12px;color:var(--primary);font-weight:500}
+
+/* ---------- Volet ---------- */
+.volet{display:grid;grid-template-rows:0fr;transition:grid-template-rows .2s ease;border-bottom:1px solid var(--border);background:#fff}
+.volet.open{grid-template-rows:1fr}
+.voletin{overflow:hidden}
+.voletpad{padding:0 16px 16px 76px}
+.voletcard{border:1px solid var(--border);border-radius:10px;padding:16px;background:var(--muted)}
+.voletcard h4{margin:0 0 6px;font-size:14px;font-weight:600}
+.voletcard>p{margin:0 0 12px;font-size:13.5px;color:var(--muted-foreground)}
+.quote{border-left:2px solid var(--accent);padding:2px 0 2px 12px;margin:12px 0;color:var(--foreground);font-size:13.5px}
+.kv{display:flex;gap:10px;font-size:13px;padding:3px 0}
+.kv span:first-child{color:var(--muted-foreground);min-width:130px;flex:none}
+.cta{display:inline-flex;align-items:center;gap:6px;margin-top:14px;background:var(--primary);color:#fff;padding:8px 15px;border-radius:8px;font-size:13.5px;font-weight:500;transition:.15s}
+.cta:hover{background:var(--primary-600)}
+
+/* ---------- Pages ---------- */
+main{min-height:calc(100vh - 64px)}
+.container{max-width:1400px;margin:0 auto;padding:40px 32px 56px}
+.h1{font-size:24px;font-weight:600;letter-spacing:-.02em;margin:0 0 4px}
+.lede{color:var(--muted-foreground);font-size:14px;margin:0 0 24px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-sm)}
+.cardhead{padding:24px;display:flex;flex-direction:column;gap:6px}
+.cardtitle{font-size:24px;font-weight:600;line-height:1;letter-spacing:-.025em;margin:0}
+.carddesc{font-size:14px;color:var(--muted-foreground);margin:0}
+.cardcontent{padding:0 24px 24px}
+.badge{display:inline-flex;align-items:center;border-radius:9999px;border:1px solid transparent;padding:2px 10px;font-size:12px;font-weight:600}
+.badge.primary{background:var(--primary);color:#fff}
+.badge.secondary{background:var(--secondary);color:var(--foreground)}
+.badge.info{background:#60A5FA;color:#fff}
+.badge.success{background:#22C55E;color:#fff}
+.badge.outline{border-color:var(--border);color:var(--foreground)}
+.tabs{display:flex;gap:24px;border-bottom:1px solid var(--border);margin-bottom:20px}
+.tab{font-size:14px;font-weight:500;color:var(--muted-foreground);padding-bottom:10px;border-bottom:2px solid transparent;margin-bottom:-1px;transition:.15s}
+.tab:hover{color:var(--primary)}
+.tab.active{color:var(--primary);border-bottom-color:var(--primary)}
+.tab .c{font-size:12px;color:var(--muted-foreground);margin-left:5px;font-weight:400}
+.listcard{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-sm);overflow:hidden}
+.listbar{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--border);background:var(--muted);font-size:13px;color:var(--muted-foreground)}
+.empty{padding:56px 20px;text-align:center;color:var(--muted-foreground);font-size:13.5px}
+.empty strong{display:block;color:var(--foreground);font-weight:500;margin-bottom:4px;font-size:15px}
+
+.frombanner{display:flex;align-items:center;gap:10px;background:var(--primary-50);border:1px solid var(--primary-200);color:var(--primary-700);border-radius:10px;padding:11px 14px;font-size:13.5px;margin-bottom:24px}
+.field{display:flex;padding:11px 0;border-top:1px solid var(--border);font-size:14px}
+.field span:first-child{color:var(--muted-foreground);width:190px;flex:none}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px}
+
+/* ---------- Préférences ---------- */
+.prefhead{display:grid;grid-template-columns:1fr 96px 96px;gap:16px;padding:10px 24px;background:var(--muted);border-top:1px solid var(--border);border-bottom:1px solid var(--border);font-size:12px;color:var(--muted-foreground);font-weight:500}
+.prefhead div:not(:first-child){text-align:center}
+.prefrow{display:grid;grid-template-columns:1fr 96px 96px;gap:16px;align-items:center;padding:16px 24px;border-bottom:1px solid var(--border)}
+.prefrow:last-of-type{border-bottom:none}
+.preflabel{font-size:14px;font-weight:500;line-height:1.2}
+.prefdesc{font-size:13px;color:var(--muted-foreground);margin-top:4px}
+.cell{display:flex;justify-content:center}
+.locked{display:inline-flex;align-items:center;gap:5px;color:var(--muted-foreground);font-size:12px}
+.switch{height:24px;width:44px;border-radius:9999px;background:var(--input);position:relative;transition:background .18s;flex:none;border:2px solid transparent}
+.switch.on{background:var(--primary)}
+.switch::after{content:"";position:absolute;top:0;left:0;height:20px;width:20px;border-radius:9999px;background:#fff;box-shadow:var(--shadow-lg);transition:transform .18s}
+.switch.on::after{transform:translateX(20px)}
+.info{display:flex;gap:12px;background:var(--primary-50);border:1px solid var(--primary-200);border-radius:10px;padding:14px 16px;margin:24px;font-size:13.5px;color:var(--primary-700)}
+.btnprimary{background:var(--primary);color:#fff;padding:9px 17px;border-radius:8px;font-size:14px;font-weight:500;transition:.15s}
+.btnprimary:hover{background:var(--primary-600)}
+
+/* ---------- Annotations ---------- */
+.anno{display:none;position:absolute;z-index:70;background:#1B2733;color:#fff;border-radius:8px;padding:7px 10px;font-size:11.5px;line-height:1.45;max-width:216px;box-shadow:var(--shadow-lg)}
+.anno::before{content:attr(data-n);display:inline-grid;place-items:center;width:15px;height:15px;border-radius:9999px;background:#fff;color:#1B2733;font-weight:700;font-size:9.5px;margin-right:6px;vertical-align:-2px}
+body.anno-on .anno{display:block}
+.legend{display:none;margin-top:28px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-sm);padding:22px 24px}
+body.anno-on .legend{display:block}
+.legend h3{margin:0 0 12px;font-size:16px;font-weight:600}
+.legend ol{margin:0;padding-left:20px;color:var(--muted-foreground);font-size:13.5px;line-height:1.65}
+
+/* ---------- Footer réel ---------- */
+.footer{background:var(--primary);color:#fff;margin-top:auto}
+.footin{max-width:1400px;margin:0 auto;padding:48px 24px;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:32px}
+.footer h3{font-weight:700;font-size:18px;margin:0 0 16px}
+.footer ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.footer .dim{color:rgba(255,255,255,.6)}
+
+/* ---------- Toast (react-hot-toast) ---------- */
+.toast{position:fixed;top:16px;right:16px;background:#fff;color:#1B2733;padding:12px 16px;border-radius:8px;font-size:14px;box-shadow:var(--shadow-lg);opacity:0;transform:translateY(-8px);transition:.2s;z-index:100;pointer-events:none;display:flex;align-items:center;gap:9px;max-width:340px}
+.toast.show{opacity:1;transform:translateY(0)}
+</style>
+</head>
+<body>
+
+<div class="protobar">
+  <div><span class="pt">Maquette — système de notifications in-app</span><span class="ps">Charte, composants et navigation repris du dépôt freelliaapp · données fictives</span></div>
+  <div class="ptools">
+    <button class="ptool" id="t-anno">Afficher les commentaires</button>
+    <button class="ptool" id="t-prefs">Préférences</button>
+    <button class="ptool" id="t-reset">Réinitialiser</button>
+  </div>
+</div>
+
+<div class="navbar">
+  <div class="navinner">
+    <a class="logo" href="#" aria-label="Freellia">
+      <svg width="176" height="58" viewBox="0 0 300 100" aria-hidden="true">
+        <g style="mix-blend-mode:multiply">
+          <circle cx="140" cy="20" r="15" fill="#8FA6AC" opacity=".9"/>
+          <circle cx="160" cy="19" r="15" fill="#D9BC3E" opacity=".9"/>
+          <circle cx="150" cy="34" r="15" fill="#A9BC7A" opacity=".8"/>
+        </g>
+        <text x="150" y="72" text-anchor="middle" fill="#4A7B97" font-family="Inter,sans-serif" font-size="38" font-weight="300" letter-spacing="1">Freellia.</text>
+        <text x="150" y="90" text-anchor="middle" fill="#4A7B97" font-family="Inter,sans-serif" font-size="11" font-weight="400" letter-spacing="1.6">Exclusive Affiliate Community</text>
+      </svg>
+    </a>
+
+    <nav class="mainnav">
+      <a href="#" data-nav="offers" class="active">Offres</a>
+      <a href="#" data-nav="offers">Positionnements</a>
+      <a href="#" data-nav="offers">Utilisateurs</a>
+      <a href="#" data-nav="offers">Candidats</a>
+      <a href="#" data-nav="offers">Sociétés</a>
+      <a href="#" data-nav="offers">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9.5 13.9 11.4 12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/></svg>
+        Recommandations
+      </a>
+    </nav>
+
+    <div class="navright">
+      <div class="bellwrap">
+        <button class="bellbtn" id="bell" aria-label="Notifications" aria-expanded="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/></svg>
+          <span class="count" id="count">4</span>
+        </button>
+        <div class="anno" data-n="1" style="top:40px;right:52px;width:212px">Seul ajout dans la navbar : la cloche entre dans le conteneur <code>ml-auto</code>, juste avant le menu utilisateur</div>
+
+        <div class="panel" id="panel" role="dialog" aria-label="Notifications">
+          <div class="panelhead">
+            <h3>Notifications</h3>
+            <button class="link" id="markall">Tout marquer comme lu</button>
+          </div>
+          <div class="panellist" id="panellist"></div>
+          <div class="panelfoot"><button id="seeall">Voir toutes les notifications</button></div>
+          <div class="anno" data-n="2" style="top:56px;left:-236px;width:214px">Aperçu des 6 dernières. Un clic sur la ligne emmène directement sur l'objet concerné</div>
+          <div class="anno" data-n="3" style="bottom:52px;left:-236px;width:214px">Le chevron ouvre le centre de notifications, volet déjà déplié</div>
+        </div>
+        <div class="preview" id="preview" aria-hidden="true"></div>
+      </div>
+      <div class="avatar">KB</div>
+    </div>
+  </div>
+</div>
+
+<main id="view"></main>
+
+<footer class="footer">
+  <div class="footin">
+    <div><h3>A PROPOS</h3><ul><li>Conditions générales</li><li>Politique de cookies</li><li>RGPD</li><li>Informations légales</li></ul></div>
+    <div><h3>ACTEURS</h3><ul><li>Consultants</li><li>Clients finaux</li><li>Sociétés de conseil</li><li>Qui suis-je ?</li></ul></div>
+    <div><h3>CONTACT &amp; SUPPORT</h3><ul><li>Contact</li><li>Support</li></ul></div>
+    <div><h3>RESSOURCES</h3><ul><li class="dim">Programme d'affiliation</li><li class="dim">Roadmap</li><li>Témoignages</li></ul></div>
+  </div>
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const I={
+ pos:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg>',
+ comment:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+ offer:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>',
+ cv:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>',
+ status:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg>',
+ match:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9.5 13.9 11.4 12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/></svg>'
+};
+
+const SEED=[
+{id:1,type:'pos',label:'Nouveau positionnement',title:'<strong>Karim Belhadj</strong> a positionné <strong>Sofia Marchetti</strong> sur <strong>Développeur React Senior</strong>',time:'il y a 12 minutes',read:false,arch:false,
+ obj:{kind:'Positionnement',ref:'POS-1284',name:'Sofia Marchetti',offer:'Développeur React Senior',status:'Qualifié',badge:'info',by:'Karim Belhadj'},
+ body:{intro:"Un positionnement vient d'être créé sur un appel d'offres dont vous êtes affiliateur.",f:[['Candidat','Sofia Marchetti'],["Appel d'offres",'Développeur React Senior'],['Affiliateur','Karim Belhadj'],['Statut initial','Qualifié']]}},
+{id:2,type:'comment',label:'Commentaire sur positionnement',title:'<strong>Léa Fontaine</strong> a commenté le positionnement <strong>POS-1279</strong>',time:'il y a 1 heure',read:false,arch:false,
+ obj:{kind:'Positionnement',ref:'POS-1279',name:'Adrien Costa',offer:'Data Engineer — Azure',status:'Entretien client',badge:'info',by:'Léa Fontaine'},
+ body:{intro:'Un commentaire a été ajouté sur un positionnement que vous suivez.',q:"Le client a décalé l'entretien technique à jeudi 14 h. Adrien est prévenu et disponible, je remonte le compte rendu dans la foulée.",f:[['Auteur','Léa Fontaine'],['Positionnement','POS-1279 — Adrien Costa'],["Appel d'offres",'Data Engineer — Azure']]}},
+{id:3,type:'status',label:'Changement de statut',title:'Le positionnement <strong>POS-1266</strong> est passé en <strong>En mission</strong>',time:'il y a 3 heures',read:false,arch:false,
+ obj:{kind:'Positionnement',ref:'POS-1266',name:'Yanis Ferrand',offer:'Ingénieur DevOps — Kubernetes',status:'En mission',badge:'success',by:'Nadia Rousset'},
+ body:{intro:"Le statut d'un positionnement dont vous êtes apporteur d'affaires a changé.",f:[['Positionnement','POS-1266 — Yanis Ferrand'],['Ancien statut','Proposition envoyée'],['Nouveau statut','En mission'],['Modifié par','Nadia Rousset']]}},
+{id:4,type:'offer',label:"Nouvel appel d'offres",title:"Nouvel appel d'offres publié : <strong>Architecte Cloud — secteur bancaire</strong>",time:'il y a 5 heures',read:false,arch:false,
+ obj:{kind:"Appel d'offres",ref:'AO-0412',name:'Architecte Cloud — secteur bancaire',offer:'—',status:'Ouvert',badge:'primary',by:'Nadia Rousset'},
+ body:{intro:"Un appel d'offres correspondant à votre périmètre vient d'être ouvert.",f:[['Référence','AO-0412'],['Intitulé','Architecte Cloud — secteur bancaire'],['Démarrage souhaité','2 septembre 2026'],['Localisation','Paris — 3 j/semaine sur site']]}},
+{id:5,type:'cv',label:'CV remplacé',title:'<strong>Nadia Rousset</strong> a remplacé le CV de <strong>Adrien Costa</strong>',time:'hier à 17:42',read:true,arch:false,
+ obj:{kind:'Positionnement',ref:'POS-1279',name:'Adrien Costa',offer:'Data Engineer — Azure',status:'Entretien client',badge:'info',by:'Nadia Rousset'},
+ body:{intro:'Le CV rattaché à un positionnement a été remplacé.',f:[['Candidat','Adrien Costa'],['Positionnement','POS-1279'],['Remplacé par','Nadia Rousset'],['Version','v3 — 4 pages']]}},
+{id:6,type:'match',label:'Suggestions de matching',title:'<strong>7 candidats</strong> suggérés sur <strong>Développeur React Senior</strong>',time:'hier à 03:00',read:true,arch:false,
+ obj:{kind:"Appel d'offres",ref:'AO-0408',name:'Développeur React Senior',offer:'—',status:'Ouvert',badge:'primary',by:'Calcul automatique'},
+ body:{intro:'Le calcul de recommandations a produit de nouvelles suggestions.',f:[["Appel d'offres",'Développeur React Senior'],['Candidats retenus','7 sur 214 analysés'],['Meilleur score','0,91'],['Calculé le','14 août 2026 à 03:00']]}},
+{id:7,type:'offer',label:"Appel d'offres fermé",title:"L'appel d'offres <strong>Développeur Java — Lyon</strong> a été fermé",time:'il y a 3 jours',read:true,arch:true,
+ obj:{kind:"Appel d'offres",ref:'AO-0397',name:'Développeur Java — Lyon',offer:'—',status:'Fermé',badge:'secondary',by:'Nadia Rousset'},
+ body:{intro:"Un appel d'offres sur lequel vous aviez un positionnement a été fermé.",f:[['Référence','AO-0397'],['Motif','Pourvu en interne par le client'],['Positionnements clos','4'],['Fermé par','Nadia Rousset']]}},
+{id:8,type:'comment',label:"Commentaire sur appel d'offres",title:"<strong>Nadia Rousset</strong> a commenté l'appel d'offres <strong>AO-0408</strong>",time:'il y a 4 jours',read:true,arch:true,
+ obj:{kind:"Appel d'offres",ref:'AO-0408',name:'Développeur React Senior',offer:'—',status:'Ouvert',badge:'primary',by:'Nadia Rousset'},
+ body:{intro:"Un commentaire a été ajouté sur un appel d'offres que vous suivez.",q:"Le client accepte finalement un profil à 4 ans d'expérience si la stack React/TypeScript est solide. Élargissez la recherche.",f:[['Auteur','Nadia Rousset'],["Appel d'offres",'AO-0408 — Développeur React Senior']]}}
+];
+
+const EMPTY_CENTER='<div class="empty"><strong>Aucune notification ici</strong>Changez de filtre pour en voir d&rsquo;autres.</div>';
+let N=JSON.parse(JSON.stringify(SEED)), filter='all', expanded=null, view='offers', from=null;
+const $=s=>document.querySelector(s), panel=$('#panel'), bell=$('#bell'), viewEl=$('#view');
+const unread=()=>N.filter(n=>!n.read&&!n.arch).length;
+
+function badge(){const c=unread(),e=$('#count');e.textContent=c;e.classList.toggle('hide',c===0);$('#markall').disabled=c===0}
+function toast(m){const t=$('#toast');t.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4A7B97" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>'+m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2400)}
+
+function row(n,ctx){
+ const a=ctx==='panel'
+ ?`<button class="detailbtn" data-detail="${n.id}" title="Voir le détail" aria-label="Voir le détail de la notification"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>`
+ :`<button class="ibtn" data-toggle="${n.id}" title="Déplier" aria-label="Déplier"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(${expanded===n.id?180:0}deg);transition:transform .2s"><path d="M6 9l6 6 6-6"/></svg></button>
+   <button class="ibtn" data-read="${n.id}" title="${n.read?'Marquer comme non lue':'Marquer comme lue'}" aria-label="${n.read?'Marquer comme non lue':'Marquer comme lue'}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></button>
+   <button class="ibtn" data-arch="${n.id}" title="${n.arch?'Restaurer':'Archiver'}" aria-label="${n.arch?'Restaurer':'Archiver'}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/></svg></button>`;
+ return `<div class="notif ${n.read?'':'unread'}">
+  <div class="hit" data-go="${n.id}" role="button" tabindex="0" aria-label="Ouvrir ${n.obj.ref}"></div>
+  <span class="dot ${n.read?'read':''}"></span><span class="nicon">${I[n.type]}</span>
+  <div class="nbody"><div class="ntype">${n.label}</div><div class="ntitle">${n.title}</div><div class="nmeta">${n.time}${n.arch?' · archivée':''}</div></div>
+  <div class="nact">${a}</div></div>${ctx==='center'?volet(n):''}`;
+}
+function volet(n){
+ const f=(n.body.f||[]).map(([k,v])=>`<div class="kv"><span>${k}</span><span>${v}</span></div>`).join('');
+ return `<div class="volet ${expanded===n.id?'open':''}"><div class="voletin"><div class="voletpad"><div class="voletcard">
+  <h4>${n.label}</h4><p>${n.body.intro}</p>${n.body.q?`<div class="quote">${n.body.q}</div>`:''}${f}
+  <button class="cta" data-go="${n.id}">Ouvrir ${n.obj.ref}<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+ </div></div></div></div>`;
+}
+function renderPanel(){
+ const l=N.filter(n=>!n.arch).slice(0,6);
+ $('#panellist').innerHTML=l.length?l.map(n=>row(n,'panel')).join(''):'<div class="empty"><strong>Rien de nouveau</strong>Vous êtes à jour.</div>';
+ badge();
+}
+
+const LEGEND=`<div class="legend"><h3>Ce que montre la maquette</h3><ol>
+<li>La cloche s'insère dans le conteneur <code>ml-auto</code> de <code>navbar.tsx</code>, juste avant le menu utilisateur. Le compteur ne comptabilise que les non-lues.</li>
+<li>Le panneau donne un aperçu. Cliquer une ligne la marque comme lue et emmène sur l'objet concerné — jamais sur une page de notification.</li>
+<li>Le chevron ouvre le centre de notifications avec le volet déplié : le contenu complet, celui-là même qui part par e-mail.</li>
+<li>Le centre sert à retrouver et à trier. Archivage plutôt que suppression : la table devient le premier historique fiable de ce que la plateforme a signalé, à qui et quand.</li>
+<li>Dans les préférences, l'in-app est toujours actif et non débrayable ; seul l'e-mail se coupe. La cloche devient la source de vérité, rien ne peut être manqué.</li>
+</ol></div>`;
+
+function render(){
+ if(view==='center'){
+  const s={all:N.filter(n=>!n.arch),unread:N.filter(n=>!n.read&&!n.arch),arch:N.filter(n=>n.arch)}, l=s[filter];
+  viewEl.innerHTML=`<div class="container"><h1 class="h1">Centre de notifications</h1>
+   <p class="lede">Tout ce que la plateforme vous a signalé, conservé sans limite de durée.</p>
+   <div class="tabs">
+    <button class="tab ${filter==='all'?'active':''}" data-f="all">Toutes<span class="c">${s.all.length}</span></button>
+    <button class="tab ${filter==='unread'?'active':''}" data-f="unread">Non lues<span class="c">${s.unread.length}</span></button>
+    <button class="tab ${filter==='arch'?'active':''}" data-f="arch">Archivées<span class="c">${s.arch.length}</span></button>
+   </div>
+   <div class="listcard"><div class="listbar"><span>${l.length} notification${l.length>1?'s':''}</span>
+    <button class="link" id="markall2" ${unread()?'':'disabled'}>Tout marquer comme lu</button></div>
+    ${l.length?l.map(n=>row(n,'center')).join(''):EMPTY_CENTER}
+   </div>${LEGEND}</div>`;
+ } else if(view==='prefs'){
+  const R=[["Nouvelle offre validée","Recevoir une notification lorsqu'un nouvel appel d'offre est validé et ouvert par un administrateur",1],
+  ["Commentaire sur appel d'offre","Recevoir une notification lorsqu'un nouveau commentaire est posté sur un appel d'offre dont vous êtes apporteur d'affaire",1],
+  ["Commentaire sur positionnement","Recevoir une notification lorsqu'un nouveau commentaire est posté sur un positionnement dont le candidat vous est affilié",0],
+  ["Nouveau filleul enrôlé","Recevoir une notification lorsqu'un de vos filleuls s'inscrit et se connecte pour la première fois",1],
+  ["Nouveau positionnement","Recevoir une notification lorsqu'un candidat est positionné sur un appel d'offre",1],
+  ["CV remplacé","Recevoir une notification lorsque le CV d'un candidat positionné est mis à jour",0],
+  ["Suggestions de matching automatique","Recevoir le rapport des candidats suggérés automatiquement par la plateforme",0]];
+  viewEl.innerHTML=`<div class="container" style="max-width:900px">
+   <div class="card">
+    <div class="cardhead"><h3 class="cardtitle">Préférences de notification</h3>
+     <p class="carddesc">Choisissez ce que vous recevez par e-mail. Tout reste consultable dans la cloche.</p></div>
+    <div class="prefhead"><div>Événement</div><div>Dans l'app</div><div>Par e-mail</div></div>
+    ${R.map((r,i)=>`<div class="prefrow">
+      <div><div class="preflabel">${r[0]}</div><div class="prefdesc">${r[1]}</div></div>
+      <div class="cell"><span class="locked"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Toujours</span></div>
+      <div class="cell"><button class="switch ${r[2]?'on':''}" data-sw="${i}" role="switch" aria-checked="${!!r[2]}" aria-label="E-mail pour ${r[0]}"></button></div></div>`).join('')}
+    <div class="info"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:1px"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+     <div>Les notifications restent disponibles dans la cloche même si l'e-mail est coupé. Vous ne pouvez donc rien manquer.</div></div>
+    <div style="padding:0 24px 24px;display:flex;justify-content:flex-end"><button class="btnprimary" id="save">Enregistrer les préférences</button></div>
+   </div>${LEGEND}</div>`;
+ } else if(view==='object'){
+  const n=N.find(x=>x.id===from)||N[0], o=n.obj;
+  viewEl.innerHTML=`<div class="container" style="max-width:900px">
+   <div class="frombanner"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/></svg>
+    Vous êtes arrivé ici depuis une notification — c'est la destination du clic.</div>
+   <div class="card"><div class="cardhead"><h3 class="cardtitle">${o.name}</h3><p class="carddesc">${o.kind} · ${o.ref}</p></div>
+    <div class="cardcontent">
+     <div class="field"><span>Statut</span><span class="badge ${o.badge}">${o.status}</span></div>
+     ${o.offer!=='—'?`<div class="field"><span>Appel d'offres</span><span>${o.offer}</span></div>`:''}
+     <div class="field"><span>Dernière action par</span><span>${o.by}</span></div>
+     <div class="field"><span>Mise à jour</span><span>${n.time}</span></div>
+    </div></div>${LEGEND}</div>`;
+ } else {
+  const O=[['Développeur React Senior','AO-0408','Ouvert','primary','6 positionnements'],
+  ['Architecte Cloud — secteur bancaire','AO-0412','Ouvert','primary','2 positionnements'],
+  ['Data Engineer — Azure','AO-0405','En cours','info','4 positionnements'],
+  ['Développeur Java — Lyon','AO-0397','Fermé','secondary','4 positionnements clos']];
+  viewEl.innerHTML=`<div class="container"><h1 class="h1">Offres</h1>
+   <p class="lede">Page de décor — la maquette porte sur la cloche et le centre de notifications.</p>
+   <div class="grid2">${O.map(o=>`<div class="card"><div class="cardhead">
+     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+       <h3 class="cardtitle" style="font-size:17px;line-height:1.3">${o[0]}</h3>
+       <span class="badge ${o[3]}" style="flex:none">${o[2]}</span></div>
+     <p class="carddesc">${o[1]} · ${o[4]}</p></div></div>`).join('')}</div>${LEGEND}</div>`;
+ }
+ $('#t-prefs').classList.toggle('on',view==='prefs');
+}
+
+function open_(o){panel.classList.toggle('open',o);bell.classList.toggle('open',o);bell.setAttribute('aria-expanded',o);if(!o)$('#preview').classList.remove('show')}
+function go(id){const n=N.find(x=>x.id===id);if(!n)return;n.read=true;from=id;view='object';open_(false);renderPanel();render();toast('Ouverture de '+n.obj.ref);window.scrollTo({top:0,behavior:'smooth'})}
+
+document.addEventListener('click',e=>{
+ const t=e.target;
+ if(t.closest('#bell')){open_(!panel.classList.contains('open'));return}
+ if(!t.closest('#panel')&&!t.closest('#bell'))open_(false);
+ const g=t.closest('[data-go]'); if(g){go(+g.dataset.go);return}
+ const d=t.closest('[data-detail]'); if(d){const id=+d.dataset.detail;N.find(x=>x.id===id).read=true;expanded=id;view='center';filter='all';open_(false);renderPanel();render();window.scrollTo({top:0,behavior:'smooth'});return}
+ const tg=t.closest('[data-toggle]'); if(tg){const id=+tg.dataset.toggle;expanded=expanded===id?null:id;if(expanded)N.find(x=>x.id===id).read=true;renderPanel();render();return}
+ const r=t.closest('[data-read]'); if(r){const n=N.find(x=>x.id===+r.dataset.read);n.read=!n.read;renderPanel();render();return}
+ const a=t.closest('[data-arch]'); if(a){const n=N.find(x=>x.id===+a.dataset.arch);n.arch=!n.arch;toast(n.arch?'Notification archivée':'Notification restaurée');renderPanel();render();return}
+ const f=t.closest('[data-f]'); if(f){filter=f.dataset.f;expanded=null;render();return}
+ if(t.closest('#markall')||t.closest('#markall2')){N.forEach(n=>n.read=true);renderPanel();render();toast('Toutes les notifications sont marquées comme lues');return}
+ if(t.closest('#seeall')){view='center';filter='all';expanded=null;open_(false);render();window.scrollTo({top:0,behavior:'smooth'});return}
+ const s=t.closest('[data-sw]'); if(s){const on=s.classList.toggle('on');s.setAttribute('aria-checked',on);return}
+ if(t.closest('#save')){toast('Préférences de notification mises à jour avec succès');return}
+ const nv=t.closest('[data-nav]'); if(nv){e.preventDefault();view='offers';render();return}
+ if(t.closest('#t-prefs')){view=view==='prefs'?'offers':'prefs';render();return}
+ if(t.closest('#t-anno')){const on=document.body.classList.toggle('anno-on');$('#t-anno').classList.toggle('on',on);$('#t-anno').textContent=on?'Masquer les commentaires':'Afficher les commentaires';return}
+ if(t.closest('#t-reset')){N=JSON.parse(JSON.stringify(SEED));filter='all';expanded=null;view='offers';open_(false);renderPanel();render();toast('Maquette réinitialisée');return}
+});
+// apercu au survol du chevron, dans le panneau
+const pv=$('#preview');
+function showPreview(btn){
+  const n=N.find(x=>x.id===+btn.dataset.detail); if(!n)return;
+  const f=(n.body.f||[]).slice(0,3).map(([k,v])=>`<div class="kv"><span>${k}</span><span>${v}</span></div>`).join('');
+  pv.innerHTML=`<div class="pvlabel">${n.label}</div><h4>${n.title.replace(/<\/?strong>/g,'')}</h4>
+    <p>${n.body.intro}</p>${n.body.q?`<div class="pvq">${n.body.q}</div>`:''}${f}
+    <div class="pvfoot">Cliquer pour ouvrir le détail complet</div>`;
+  const wrap=btn.closest('.bellwrap'), a=btn.getBoundingClientRect(), b=wrap.getBoundingClientRect();
+  pv.style.right='412px';
+  pv.classList.add('show');
+  const top=Math.max(44, a.top-b.top-16);
+  pv.style.top=Math.min(top, window.innerHeight-b.top-pv.offsetHeight-16)+'px';
+}
+document.addEventListener('mouseover',e=>{const b=e.target.closest&&e.target.closest('[data-detail]');if(b)showPreview(b)});
+document.addEventListener('mouseout',e=>{if(e.target.closest&&e.target.closest('[data-detail]'))pv.classList.remove('show')});
+document.addEventListener('focusin',e=>{const b=e.target.closest&&e.target.closest('[data-detail]');if(b)showPreview(b)});
+document.addEventListener('focusout',()=>pv.classList.remove('show'));
+
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape')open_(false);
+ if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&e.target.dataset.go){e.preventDefault();go(+e.target.dataset.go)}
+});
+renderPanel();render();
+</script>
+</body>
+</html>
